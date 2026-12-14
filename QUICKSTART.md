@@ -1,5 +1,34 @@
 # 快速入門 · Windows 三語桌面點讀
 
+## 一鍵安裝
+
+1. 下載 [TrilingualMemo-Setup-x64.exe](https://github.com/later0978-sys/trilingual-pdf-memo/releases/latest/download/TrilingualMemo-Setup-x64.exe)。
+2. 雙擊執行。安裝器會為目前使用者建立桌面和開始功能表捷徑，完成後自動開啟。
+3. 點五十音「あ」試聽，或按 Ctrl + F 輸入 `where`，按 Enter 定位，再點英文和下方日文。中文欄只顯示提示。
+
+也可直接下載 [TrilingualMemo.exe](https://github.com/later0978-sys/trilingual-pdf-memo/releases/latest/download/TrilingualMemo.exe) 免安裝版。兩者包含相同詞表與離線發音，任選一個。**GitHub 的 Code → Download ZIP 只含原始碼，沒有 Windows 執行檔。**
+
+- **系統**　Windows 10 / 11 x64，需 .NET Framework 4.8 或更新的 4.x 版本。舊版 Windows 10 若未安裝，請透過 Windows Update 或 [Microsoft 官方下載頁](https://dotnet.microsoft.com/download/dotnet-framework/net48) 更新。
+- **安全提示**　目前未使用程式碼簽章。若 Windows 顯示未知發行者，請確認來源是本專案 [Releases](https://github.com/later0978-sys/trilingual-pdf-memo/releases)，並用下列指令與同一版本的 SHA256SUMS.txt 核對。不要停用系統防護。
+- **安裝位置**　`%LOCALAPPDATA%\Programs\TrilingualPdfMemo`。不需要系統管理員權限，不會新增登入自動啟動項。
+- **找不到面板**　點系統匣書本圖示或再次啟動程式。從 ⋯ 選單可重設位置、大小和閱讀進度。
+- **沒有聲音**　先確認點的是英文、日文或假名，檢查 Windows 音量混音器與輸出裝置。安裝版不使用網路語音服務。
+- **更新與移除**　先用 ⋯ 或系統匣右鍵選擇「退出詞彙表」。重新執行新版安裝器即可更新。解除安裝請從 Windows「已安裝的應用程式」選擇三語詞彙表。免安裝版只需刪除執行檔。兩者都會保留 `%LOCALAPPDATA%\TrilingualPdfMemo` 內的位置記錄與曾開啟的 PDF 副本。
+
+在下載目錄開啟 PowerShell 核對安裝包。
+
+```powershell
+Get-FileHash .\TrilingualMemo-Setup-x64.exe -Algorithm SHA256
+```
+
+[觀看有聲操作示範](https://later0978-sys.github.io/trilingual-pdf-memo/) · [查看三張截圖](README.md#安裝版畫面)
+
+---
+
+## 原始碼版
+
+以下只適用於開發或需要即時語音合成的人。一般使用者完成上方安裝即可。
+
 只看詞彙表可直接[開啟原始 PDF](vocabulary.pdf)。想在桌面上點擊發聲，請按下列步驟操作。以下使用 **Windows x64、Python 3.11 x64、PowerShell**。請在可寫入、路徑簡短的資料夾操作，不必用管理員身分執行。
 
 ## 1. 取得專案
@@ -78,3 +107,13 @@ cl /nologo /O2 /LD /GS- skin\MemoDrag.c user32.lib /link /NODEFAULTLIB /NOENTRY 
 - **找不到 DLL 或模型**　先重跑下載指令，確認使用 Python 3.11 x64 與 [Microsoft Visual C++ x64 執行階段](https://aka.ms/vs/17/release/vc_redist.x64.exe)。若網路中斷可重跑，請勿略過檔案校驗。
 - **搜尋按鈕失效**　搬動目錄或更換虛擬環境後，重新建立虛擬環境並執行 `build.py` 更新本機路徑。
 - 面板、座標與詞條全部在本機生成。語音快取位於 `speech-cache`。關閉點讀程序後可自行清除，下次點擊會重建。
+
+## 自行建置 Windows 離線版
+
+完成上述 Python 套件及模型設定後，另備 [NSIS 3.11](https://sourceforge.net/projects/nsis/files/NSIS%203/3.11/)（含繁體中文語系）及 Windows 內建的 .NET Framework 4.x x64 C# 編譯器。將 makensis.exe 加入 PATH，或將環境變數 `MAKENSIS` 設成可執行檔的完整路徑。
+
+```powershell
+.\windows\build.cmd
+```
+
+會重建所有圖條、座標與語音。首次合成需要時間，後續可重用本機快取。輸出為 `dist\TrilingualMemo.exe` 和 `dist\TrilingualMemo-Setup-x64.exe`。桌面版不依賴已安裝的 Rainmeter。開發時若更換 PDF，需要依新文件調整 `vocabulary.py` 的定位規則與 `windows/pack.py` 的標題略過規則。
