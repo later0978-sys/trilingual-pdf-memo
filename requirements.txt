@@ -1,0 +1,7 @@
+PyMuPDF==2.2
+numpy==2.4.6
+onnxruntime==1.32.0
+phonemizer-fork==3.3.2
+espeakng-loader==0.2.4
+pyopenjtalk-plus==0.4.1.post10
+voicevox-core @ https://github.com/VOICEVOX/voicevox_core/releases/download/0.17.1/voicevox_core-0.17.1-cp310-abi3-win_amd64.whl

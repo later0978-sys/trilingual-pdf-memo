@@ -1,0 +1,17 @@
+__pycache__/
+.venv/
+Rainmeter/
+models/
+speech-cache/
+*.log
+*.bak
+*.db
+*.sqlite*
+*.exe
+*.dll
+*.wav
+*.obj
+*.lib
+*.exp
+.env*
+speech-rate.txt
