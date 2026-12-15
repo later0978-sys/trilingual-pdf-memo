@@ -1,0 +1,264 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>三語詞彙管理器</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f8;color:#162e46;font:15px/1.5 "Microsoft JhengHei UI",sans-serif}header,nav,.row,.actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{background:#163b60;color:white;padding:20px 4%}h1,h2{margin:0;font-size:21px}h2{font-size:19px}#model{font-size:13px;color:#b8e5e2;margin-right:auto}button,input,select,a{font:inherit;color:inherit;padding:9px 13px;border-radius:7px;border:1px solid #cdd9e4;background:white;min-width:0}button,a{cursor:pointer;text-decoration:none;font-weight:bold}header a,header button{background:#254e75;border-color:#51718e;font-size:14px}button:hover,a:hover{filter:brightness(.94)}button:disabled{opacity:.47;cursor:default}.primary{background:#1664a5;border-color:#1664a5;color:white}main{width:92%;max-width:1540px;margin:28px auto;display:grid;grid-template-columns:minmax(0,1fr) 345px;gap:22px;align-items:start}section,aside{background:white;border:1px solid #dce4eb;border-radius:13px;overflow:hidden}nav,aside{padding:20px}nav input{flex:1;min-width:150px}select{max-width:200px}#count{font-size:13px;color:#53708a}.scroll{height:calc(100vh - 215px);overflow:auto}table{border-collapse:separate;border-spacing:0;width:100%;text-align:left}td,th{padding:13px 17px;border-bottom:1px solid #e8edf1;overflow-wrap:anywhere}th{position:sticky;top:0;background:#edf3f8;color:#526c85;font-size:13px;white-space:nowrap}tbody tr{cursor:pointer}tbody tr:hover,tr.selected{background:#eef7ff}tr.selected td:first-child{box-shadow:inset 4px 0 #2676b7}td:first-child{font-weight:bold}td:nth-child(2){color:#235d92}td:nth-child(3){color:#21745e}td:last-child{font-size:13px;color:#61748a}label{display:block;margin:13px 0;font-size:13px;font-weight:bold}label input{display:block;width:100%;margin-top:5px;font-size:16px;font-weight:400}input:focus,select:focus{outline:2px solid #458dcc}h2{margin-right:auto}.actions{margin-top:18px}.actions button{flex:1}#review{background:#f0f8f6;border-radius:8px;padding:12px;font-size:14px;color:#175f50}#review p{margin:7px 0;overflow-wrap:anywhere}#review button{font-size:13px;padding:6px 10px;margin-right:6px}#msg{color:#734303;font-size:14px;margin-top:12px}#notice{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#163b60;color:white;padding:12px 22px;border-radius:10px}#notice:empty{display:none}@media(max-width:950px){main{grid-template-columns:1fr}.scroll{height:40vh}td,th{padding:10px}table{min-width:560px}header{gap:8px}nav{padding:12px}}
+#fields textarea{display:block;width:100%;min-height:44px;max-height:128px;margin-top:5px;padding:9px 13px;border-radius:7px;border:1px solid #cdd9e4;background:white;font:inherit;font-size:16px;font-weight:400;color:inherit;field-sizing:content;resize:vertical}
+#fields textarea:focus{outline:2px solid #458dcc}
+.actions{display:grid;grid-template-columns:1fr 1fr 1.15fr;gap:7px}
+.actions button{white-space:nowrap;padding:10px 4px;font-size:14px}
+#translate{color:#195b8c;background:#f0f7fc;border-color:#b7d4ec}
+#translation{background:#f1f7fc;border:1px solid #cfe1ef;border-radius:8px;padding:12px;margin-top:14px;overflow-wrap:anywhere;font-size:14px}
+#translation .row{justify-content:space-between;color:#285678;font-weight:600;gap:4px}
+#translation button{font-size:13px;padding:5px 9px;margin-right:4px}
+#translation .translation-item{border-top:1px solid #d6e5f1;padding-top:10px;margin:10px 0}
+.translation-item button{float:right}
+.translation-item strong{color:#245780;font-size:13px;line-height:30px}
+.translation-item p{white-space:pre-wrap;margin:5px 0;line-height:1.6;font-size:16px}
+#msg{overflow-wrap:anywhere}
+@media(max-width:370px){aside{padding:12px}.actions button{font-size:13px}}
+</style>
+<header><h1>三語詞彙管理器</h1><span id="model"></span><a href="/export">匯出 PDF</a><button id="sync">同步桌面</button></header>
+<main><section><nav><input id="query" type="search" placeholder="搜尋中文、英文、日文或假名" aria-label="搜尋詞彙"><select id="filter" aria-label="分類"></select><span id="count"></span></nav>
+<div class="scroll"><table><thead><tr><th>中文</th><th>English</th><th>日本語</th><th>假名</th><th>分類</th></tr></thead><tbody></tbody></table></div></section>
+<aside><div class="row"><h2 id="heading">新增詞彙</h2><button id="new">＋ 新增</button></div>
+<div id="fields"></div><datalist id="categories"></datalist>
+<div id="review" hidden></div>
+<div class="actions"><button id="ai">AI 補全</button><button id="translate" title="翻譯成另外兩種語言，不寫入詞庫">只翻譯</button><button class="primary" id="save">儲存詞彙</button></div>
+<div id="translation" hidden aria-live="polite"></div>
+<div id="msg" role="status"></div></aside></main><div id="notice" role="status"></div>
+<script>
+const $=s=>document.querySelector(s)
+const names={zh:'中文',en:'英文',ja:'日文',kana:'假名',category:'分類'}
+const languages=['zh','en','ja']
+let words=[],current={},pending=null,dirty=false,busy=false,timer,request=null
+let firstInput='',seed=''
+const filled=new Set()
+for(const [key,name] of Object.entries(names)){
+ const label=document.createElement('label')
+ label.textContent=name
+ const language=languages.includes(key)
+ const input=document.createElement(language?'textarea':'input')
+ input.id=key
+ input.autocomplete='off'
+ if(language)input.rows=1
+ if(!language)input.maxLength=key==='category'?30:100
+ if(key==='category')input.setAttribute('list','categories')
+ input.oninput=()=>{
+  if(language&&!firstInput&&input.value.trim())firstInput=key
+  if(firstInput===key&&!input.value.trim()&&!seed)firstInput=''
+  dirty=true
+  cancelRequest()
+  clearReview()
+  clearTranslation()
+  $('#msg').textContent=''
+  filled.delete(key)
+  if(!current.id&&seed===key&&filled.size){
+   for(const k of filled)$('#'+k).value=''
+   filled.clear()
+   seed=''
+   $('#msg').textContent='原文已變更，已清除上一筆 AI 補全的欄位。'
+  }
+ }
+ label.append(input);$('#fields').append(label)
+}
+const fields=()=>Object.fromEntries(Object.keys(names).map(k=>[k,$('#'+k).value.trim()]))
+function notify(text){clearTimeout(timer);$('#notice').textContent=text;timer=setTimeout(()=>$('#notice').textContent='',4200)}
+async function api(path,data,signal){
+ const res=await fetch(path,data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),signal}:{})
+ const result=await res.json()
+ if(!res.ok)throw Error(result.error)
+ return result
+}
+function normalize(s){return s.normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96))}
+function render(){
+ const q=normalize($('#query').value.trim()),cat=$('#filter').value
+ const hits=words.filter(w=>(!cat||cat===w.category)&&Object.keys(names).some(k=>normalize(w[k]).includes(q)))
+ $('#count').textContent=hits.length+' / '+words.length+' 筆'
+ const body=$('tbody');body.replaceChildren()
+ for(const w of hits){
+  const tr=body.insertRow();tr.dataset.id=w.id
+  tr.classList.toggle('selected',current.id===w.id)
+  for(const k in names)tr.insertCell().textContent=w[k]
+  tr.onclick=()=>edit(w)
+ }
+}
+async function load(){
+ words=await api('/words')
+ const cat=$('#filter').value
+ const options=[...new Set(words.map(w=>w.category))]
+ $('#filter').replaceChildren(new Option('全部分類',''),...options.map(x=>new Option(x,x)))
+ $('#categories').replaceChildren(...options.map(x=>new Option(x,x)))
+ $('#filter').value=options.includes(cat)?cat:''
+ render()
+}
+function updateControls(){
+ const waiting=busy||!!request
+ document.querySelectorAll('#fields input,#fields textarea,#new').forEach(x=>x.disabled=busy)
+ $('#sync').disabled=waiting
+ $('#ai').disabled=$('#save').disabled=$('#translate').disabled=waiting||!!pending
+}
+function cancelRequest(){
+ if(request)request.abort()
+ request=null
+ updateControls()
+}
+function clearReview(){
+ pending=null
+ $('#review').hidden=true
+ $('#review').replaceChildren()
+ updateControls()
+}
+function clearTranslation(){
+ $('#translation').hidden=true
+ $('#translation').replaceChildren()
+}
+function setForm(w){
+ current=w
+ dirty=false
+ firstInput=seed=''
+ filled.clear()
+ clearReview()
+ clearTranslation()
+ for(const k in names)$('#'+k).value=w[k]||''
+ $('#heading').textContent=w.id?'編輯詞彙':'新增詞彙'
+ $('#msg').textContent=''
+}
+function edit(w){
+ if(busy||((dirty||pending)&&!confirm('放棄目前尚未儲存的編輯？')))return
+ const focus=firstInput||'en'
+ cancelRequest()
+ setForm(w)
+ render()
+ if(!w.id)$('#'+focus).focus()
+ if(innerWidth<950)$('aside').scrollIntoView()
+}
+function lock(value){
+ busy=value
+ updateControls()
+}
+async function modelRequest(path,data,message,show){
+ if(busy||pending||request)return
+ clearTranslation()
+ const job=request=new AbortController()
+ updateControls()
+ $('#msg').textContent=message
+ try{
+  const result=await api(path,data,job.signal)
+  if(request!==job)return
+  $('#msg').textContent=''
+  show(result)
+ }catch(e){
+  if(request===job)$('#msg').textContent=e.message
+ }finally{
+  if(request===job){request=null;updateControls()}
+ }
+}
+function button(label,click){
+ const b=document.createElement('button')
+ b.textContent=label
+ b.onclick=click
+ return b
+}
+$('#ai').onclick=()=>{
+ const row=fields()
+ modelRequest('/suggest',row,'Qwen 正在補全空欄…',result=>{
+  if(!Object.keys(result).length)throw Error('沒有可用的建議')
+  pending=result
+  const box=$('#review');box.replaceChildren('待確認的翻譯');box.hidden=false
+  for(const [k,value] of Object.entries(result)){
+   const p=document.createElement('p');p.textContent=names[k]+'　'+value;box.append(p)
+  }
+  box.append(button('確認並填入',()=>{
+   const sources=languages.filter(k=>row[k]&&!filled.has(k))
+   if(!current.id&&sources.length===1)seed=sources[0]
+   for(const [k,v] of Object.entries(pending)){
+    $('#'+k).value=v
+    filled.add(k)
+   }
+   dirty=true;clearReview()
+   $('#msg').textContent='已填入，請檢查後按「儲存詞彙」。'
+  }),button('捨棄',()=>{clearReview();$('#msg').textContent='已捨棄建議'}))
+ })
+}
+function translate(source){
+ const text=$('#'+source).value.trim()
+ modelRequest('/translate',{source,text},'Qwen 正在翻譯…',result=>{
+  const box=$('#translation')
+  const head=document.createElement('div')
+  head.className='row'
+  head.append(names[source]+'翻譯 · 未存入詞庫',button('關閉',clearTranslation))
+  box.append(head)
+  for(const [k,value] of Object.entries(result)){
+   const item=document.createElement('div')
+   const label=document.createElement('strong')
+   const p=document.createElement('p')
+   label.textContent=names[k]
+   p.textContent=value
+   const copy=button('複製',async()=>{
+    try{await navigator.clipboard.writeText(value);notify('已複製'+names[k]+'譯文')}
+    catch{
+     const range=document.createRange()
+     range.selectNodeContents(p)
+     const selection=window.getSelection()
+     selection.removeAllRanges();selection.addRange(range)
+     notify('已選取譯文，請按 Ctrl+C 複製')
+    }
+   })
+   copy.setAttribute('aria-label','複製'+names[k]+'譯文')
+   item.className='translation-item'
+   item.append(label,copy,p)
+   box.append(item)
+  }
+  if(!current.id&&Object.values(fields()).filter(Boolean).length===1){
+   dirty=false
+   box.append(button('翻譯下一句',()=>{setForm({});$('#'+source).focus()}))
+  }
+  box.hidden=false
+  if(box.getBoundingClientRect().bottom>innerHeight)box.scrollIntoView({block:'nearest'})
+ })
+}
+$('#translate').onclick=()=>{
+ const row=fields()
+ const sources=languages.filter(k=>row[k])
+ if(!sources.length){$('#msg').textContent='請先在中文、英文或日文欄輸入單字或句子。';return}
+ if(sources.length===1)return translate(sources[0])
+ const box=$('#translation')
+ $('#msg').textContent=''
+ box.replaceChildren('選擇要翻譯的原文')
+ const choices=document.createElement('div')
+ choices.style.marginTop='8px'
+ for(const k of sources)choices.append(button(names[k],()=>translate(k)))
+ box.append(choices);box.hidden=false
+}
+$('#save').onclick=async()=>{
+ if(pending||busy||request)return
+ const adding=!current.id,focus=firstInput||'en',row=fields(),accepted=filled.size>0
+ lock(true)
+ try{
+  const id=await api('/save',{...row,id:current.id,rev:current.rev,ai:accepted,confirmed:accepted})
+  setForm(adding?{}:{...row,id,rev:current.rev+1})
+  $('#query').value='';$('#filter').value=''
+  try{
+   await load()
+   if(!adding)current=words.find(w=>w.id===id)||current
+   $('tr[data-id="'+id+'"]')?.scrollIntoView({block:'nearest'})
+   $('#msg').textContent=adding?'已新增「'+row.en+'」，可繼續輸入下一筆。按「同步桌面」更新備忘錄。':'已儲存。按「同步桌面」更新備忘錄。'
+  }catch(e){
+   $('#msg').textContent='已儲存，但清單更新失敗。請重新整理，不必再次儲存。'
+  }
+ }catch(e){$('#msg').textContent=e.message}
+ finally{
+  lock(false)
+  if(adding&&!dirty&&!current.id)$('#'+focus).focus()
+ }
+}
+$('#sync').onclick=async()=>{
+ if(dirty||pending)return notify('請先儲存或捨棄目前的編輯')
+ lock(true);$('#sync').textContent='同步中…'
+ try{await api('/sync',{});notify('已更新桌面備忘錄')}catch(e){notify(e.message)}
+ finally{lock(false);$('#sync').textContent='同步桌面'}
+}
+$('#query').oninput=render;$('#filter').onchange=render;$('#new').onclick=()=>edit({})
+window.onbeforeunload=e=>{if(dirty||pending){e.preventDefault();e.returnValue=true}}
+async function status(){const model=await api('/model');$('#model').textContent=model?'●  '+model+' 已連線':'○  Qwen 離線'}
+load();status();setInterval(status,30000)
+</script></html>

@@ -118,7 +118,7 @@ if __name__=='__main__':
     server=HTTPServer(('127.0.0.1',8743),Health)
     request=resources/'click.txt'
     last=request.stat().st_mtime_ns if request.exists() else 0
-    refresh()
+    refresh(edited=True)
     threading.Thread(target=server.serve_forever,daemon=True).start()
     print('ready',os.getpid())
     threading.Thread(target=player, daemon=True).start()
@@ -134,6 +134,7 @@ if __name__=='__main__':
             last=stamp
             rate=root/'speech-rate.txt'
             if rate.exists(): speed=float(rate.read_text())
+            refresh(edited=True)
             word=lookup(x,y)
             if word and word[0] in ('en','ja'):
                 path=synth(*word,max(.6,min(1.4,speed)))

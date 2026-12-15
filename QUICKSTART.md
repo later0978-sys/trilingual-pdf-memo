@@ -27,7 +27,7 @@ Get-FileHash .\TrilingualMemo-Setup-x64.exe -Algorithm SHA256
 
 ## 原始碼版
 
-以下只適用於開發或需要即時語音合成的人。一般使用者完成上方安裝即可。
+想編輯詞庫或翻譯句子，請看[三語詞彙管理器](#三語詞彙管理器)。需要 Rainmeter 桌面點讀，再依下方步驟安裝完整依賴與語音模型。
 
 只看詞彙表可直接[開啟原始 PDF](vocabulary.pdf)。想在桌面上點擊發聲，請按下列步驟操作。以下使用 **Windows x64、Python 3.11 x64、PowerShell**。請在可寫入、路徑簡短的資料夾操作，不必用管理員身分執行。
 
@@ -107,6 +107,38 @@ cl /nologo /O2 /LD /GS- skin\MemoDrag.c user32.lib /link /NODEFAULTLIB /NOENTRY 
 - **找不到 DLL 或模型**　先重跑下載指令，確認使用 Python 3.11 x64 與 [Microsoft Visual C++ x64 執行階段](https://aka.ms/vs/17/release/vc_redist.x64.exe)。若網路中斷可重跑，請勿略過檔案校驗。
 - **搜尋按鈕失效**　搬動目錄或更換虛擬環境後，重新建立虛擬環境並執行 `build.py` 更新本機路徑。
 - 面板、座標與詞條全部在本機生成。語音快取位於 `speech-cache`。關閉點讀程序後可自行清除，下次點擊會重建。
+
+## 三語詞彙管理器
+
+管理器是原始碼版的選用功能。可在 Windows 上單獨使用，無須先安裝 Rainmeter、下載語音模型或執行 `build.py`。安裝 Python 3.11 後，[下載並解壓原始碼](https://github.com/later0978-sys/trilingual-pdf-memo/archive/refs/heads/main.zip)，在含 `vocabulary.pdf` 的專案目錄開啟 PowerShell。
+
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install PyMuPDF==2.2
+.\.venv\Scripts\python.exe .\editor\server.py --open
+```
+
+已完成上方完整安裝的人只需執行最後一行。也可以在重建後的 Rainmeter 面板標題按右鍵。瀏覽器會開啟 [本機管理器](http://127.0.0.1:8744/)。第一次會從專案 PDF 匯入 823 筆詞彙，之後讀取 `editor/vocab.sqlite`。請先備份這個檔案再搬移專案。從 PowerShell 啟動時，保持視窗開啟，按 Ctrl+C 停止服務。
+
+### 連接本機模型
+
+手動編輯與匯出 PDF 可離線使用。要用「AI 補全」或「只翻譯」，另行啟動載入 Qwen 的 [llama.cpp](https://github.com/ggml-org/llama.cpp) 服務。管理器預設連到 `http://127.0.0.1:8742/v1/`，使用 `/models` 的第一個模型與 `/chat/completions` 的 JSON 結構化輸出。管理器不會下載語言模型。原文及補全所需的詞彙欄位與分類名稱由本機模型處理。
+
+若模型使用 8080，請在啟動管理器前於同一個 PowerShell 視窗設定連接埠。若 8744 已被占用，可另設 `$env:VOCAB_PORT = "18744"`。變更設定後要重新啟動管理器。
+
+```powershell
+$env:VOCAB_MODEL_PORT = "8080"
+.\.venv\Scripts\python.exe .\editor\server.py --open
+```
+
+### 儲存與翻譯
+
+1. **連續新增**　在英文欄輸入 `apple`，按「AI 補全」，檢查後按「確認並填入」，再按「儲存詞彙」。新增後所有欄位清空，直接輸入 `orange` 即可。儲存失敗會保留草稿。儲存前改寫原文會清除跟隨上一筆的 AI 建議，保留手動修改的內容。
+2. **編輯舊詞**　點清單進入「編輯詞彙」，儲存會更新選取的那一筆。要另建資料請按「＋ 新增」。詞庫欄位限單行 100 字，分類限 30 字。短句也能補全，請核對整句翻譯及日文讀音。
+3. **只翻譯**　把 `Where is the nearest station?` 放入英文欄，按「只翻譯」查看繁中和日文，可分別複製。支援多行，最多 1,000 字。依中文、英文或日文輸入欄判斷原文語言，多個語言欄有內容時可自行選擇。原欄位與詞庫保持不變。單欄新增時可按「翻譯下一句」清空原文。
+4. **輸出**　「匯出 PDF」會產生包含已儲存詞彙的新檔，保留原始 PDF。「同步桌面」需已建置並開啟專案的 Rainmeter，會更新皮膚、搜尋與點讀座標。重新執行 `build.py` 會恢復原表，仍保留管理器詞庫，再次同步即可套用。Windows 離線安裝包維持內建詞表。
+
+開發測試可在虛擬環境安裝 `playwright`，使用已安裝的 Microsoft Edge 執行 `.\.venv\Scripts\python.exe .\editor\test_editor.py`。測試使用暫存詞庫和模擬回覆。
 
 ## 自行建置 Windows 離線版
 

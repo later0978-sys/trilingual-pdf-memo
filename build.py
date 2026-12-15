@@ -13,7 +13,8 @@ def build():
         path.write_text(data,encoding='utf16')
     if not (v.memo/'Rainmeter.ini').exists():
         unicode_ini(v.memo/'Rainmeter.ini',source('Rainmeter.ini'))
-    feedback=source('feedback.inc').replace('@PYTHONW@',str(Path(sys.executable).with_name('pythonw.exe')))
+    pythonw=str(Path(sys.executable).with_name('pythonw.exe'))
+    feedback=source('feedback.inc').replace('@PYTHONW@',pythonw)
     if not (v.memo/'Plugins/MemoDrag.dll').exists():
         feedback=feedback[:feedback.index('[DragY]')]+'[DragY]\nMeasure=Calc\nFormula=0\n'+feedback[feedback.index('[Rail]'):]
     unicode_ini(v.resources/'feedback.inc',feedback)
@@ -48,10 +49,13 @@ Y=(Round({height}*#Width#/1100))
     v.export_hints()
     (v.resources/'words.json').write_text(json.dumps(v.entries),encoding='utf8')
     head=re.sub(r'Total=\d+',f'Total={len(starts)}',source('Memo.ini'))
+    head=head.replace('@PYTHONW@',pythonw).replace('@EDITOR@',str(v.root/'editor/server.py'))
     unicode_ini(v.skin/'Memo.ini',head+''.join(meters)+'[Feedback]\n@include=#@#feedback.inc\n')
     code=re.sub(r'local starts = .*','local starts = {'+', '.join(map(str,starts))+'}',source('reader.lua'))
     code=re.sub(r'limit = math.floor\(\d+','limit = math.floor('+str(height),code)
     (v.resources/'reader.lua').write_text(code,encoding='utf8')
+    # Restore the original hit map after rebuilding the PDF skin. Keep the editor database.
+    (v.resources/'editor.json').unlink(missing_ok=True)
     print(len(starts),'strips;',len(v.entries),'click regions')
 
 if __name__=='__main__':

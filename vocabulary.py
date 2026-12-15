@@ -52,6 +52,13 @@ def export_hints():
     (resources/'boxes.txt').write_text('\n'.join(boxes),encoding='ascii')
 
 
-def refresh():
-    global entries
-    entries=json.loads((resources/'words.json').read_text(encoding='utf8'))
+# Release builds always read the click map of the original PDF.
+_loaded=None
+def refresh(edited=False):
+    global entries, _loaded
+    snapshot=resources/'editor.json'
+    path=snapshot if edited and snapshot.is_file() else resources/'words.json'
+    stamp=(path, path.stat().st_mtime_ns)
+    if stamp!=_loaded:
+        entries=json.loads(path.read_text(encoding='utf8'))
+        _loaded=stamp
